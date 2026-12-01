@@ -1,0 +1,2 @@
+# Falso positivo en prueba unitaria de ManejadorDeExcepciones (cadena ficticia para verificar que HTTP 500 no filtra detalles internos)
+1eddd6620ba1a2ee3a943776bd567a7d4627ce65:backend/Core.Domain.Tests/Seguridad/SeguridadDeployTests.cs:generic-api-key:111
