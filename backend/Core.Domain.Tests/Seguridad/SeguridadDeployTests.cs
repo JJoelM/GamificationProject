@@ -108,7 +108,7 @@ public class SeguridadDeployTests
 
         var manejado = await manejador.TryHandleAsync(
             context,
-            new InvalidOperationException("Fallo interno en Host=ep-secreto.neon.tech;Password=ClaveSensible123"),
+            new InvalidOperationException("Fallo interno en Host=ep-secreto.neon.tech;Password=ClaveSensible123"), // gitleaks:allow
             CancellationToken.None);
 
         Assert.True(manejado);
