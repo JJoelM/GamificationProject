@@ -52,10 +52,10 @@ flowchart LR
 
 | Capa / Servicio | Tecnologías Principales | Entorno Local | Entorno Producción |
 | :--- | :--- | :--- | :--- |
-| **Frontend** | React 19, Vite 8, Tailwind CSS v4, TanStack React Query v5, Zustand, Framer Motion, Lucide | `http://localhost:5173` | **Cloudflare Pages** (CDN global estático) |
+| **Frontend** | React 19, Vite 8, Tailwind CSS v4, TanStack React Query v5, Zustand, Framer Motion, Anime.js, Lucide, `pdfjs-dist` | `http://localhost:5173` | **Cloudflare Pages** (CDN global estático) |
 | **Borde / Proxy** | Cloudflare Pages Function (`frontend/functions/api/[[path]].js`) | Vite Proxy interno | **Cloudflare Pages Function** (Reverse Proxy Same-Origin) |
 | **Backend API** | .NET 9 Minimal APIs, EF Core 9, MediatR, Npgsql, JWT | `http://localhost:5230` | **Render.com** (Docker Runtime, puerto dinámico `$PORT`) |
-| **Microservicio IA** | Python 3.12, FastAPI, Uvicorn, SDK oficial `google-genai` | `http://127.0.0.1:8001` | **Render.com** (Aislado en loopback `127.0.0.1:8001`) |
+| **Microservicio IA** | Python (3.12 en dev/CI · 3.11 en Docker Debian), FastAPI, Uvicorn, SDK oficial `google-genai` | `http://127.0.0.1:8001` | **Render.com** (Aislado en loopback `127.0.0.1:8001`) |
 | **Persistencia** | PostgreSQL 17 (Ledger de Eventos + Proyecciones de Lectura) | Docker Compose (`:5432`) | **Neon.tech** (PostgreSQL Serverless, pooled con SSL) |
 | **Modelo de IA** | `gemini-3.5-flash-lite` con rotación round-robin de API keys | Google AI Studio | Google AI Studio |
 
@@ -85,8 +85,8 @@ flowchart LR
   El módulo `SanitizadorPayloadMision` expurga las claves `respuestaCorrecta`, `explicacion`, `ordenCorrecto` y `eventoCulpableId` antes de transmitir las misiones activas al navegador del estudiante.
 * **Aislamiento del Servicio de IA:**
   FastAPI escucha estrictamente en el loopback privado `127.0.0.1:8001` sin puerto público expuesto, autenticado mediante `X-Internal-Token` verificado en tiempo constante (`secrets.compare_digest`), mitigando ataques de temporización (*timing attacks*).
-* **Sanitización de Errores y Mitigación de Prompt Injection:**
-  Los errores internos de IA nunca se exponen al cliente (se registran en `ILogger` y devuelven respuestas genéricas). Los textos de estudio se encapsulan entre delimitadores estrictos `###` para neutralizar inyecciones de prompt.
+* **Sanitización de Errores (RFC 9457) y Mitigación de Prompt Injection:**
+  Tanto los errores internos del microservicio de IA (`HTTP 502`) como las excepciones no controladas en producción (`HTTP 500`) se registran en `ILogger` y devuelven respuestas genéricas seguras con `Content-Type: application/problem+json` (`ManejadorDeExcepciones`). Los textos de estudio extraídos localmente en el navegador (`pdfjs-dist`) se encapsulan entre delimitadores estrictos `###` para neutralizar inyecciones de prompt.
 * **CORS Blindado y Headers de Seguridad:**
   Se eliminó el reflejo dinámico de orígenes no autorizados en excepciones (CWE-942) y se inyectaron cabeceras estrictas (`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `robots.txt` para rutas privadas).
 
@@ -201,7 +201,7 @@ uvicorn main:app --reload --port 8001
 cd backend/WebApi
 dotnet run
 ```
-*API disponible en `http://localhost:5230` (OpenAPI Scalar en `http://localhost:5230/scalar`).*
+*API disponible en `http://localhost:5230` (OpenAPI Scalar en `http://localhost:5230/scalar/v1`).*
 
 ### 5. Iniciar Frontend (Vite)
 ```bash
@@ -221,7 +221,7 @@ En entorno local (`Development`), la contraseña predeterminada de todas las cue
 | :--- | :--- | :--- |
 | **Docente** | `docente@unne.edu.ar` | Creación de aulas, generación y validación HITL de misiones, métricas formativas |
 | **Alumno 1** | `joel@alumno.unne.edu.ar` | Tablero de misiones, resolución de ejercicios, progreso RPG y Bazar |
-| **Alumno 2** | `lucia@alumno.unne.edu.ar` | Cuenta activa con misiones previas resueltas y cosméticos equipados para Leaderboard |
+| **Alumno 2** | `lucia@alumno.unne.edu.ar` | Cuenta activa con una misión previa resuelta, racha activa y cosméticos equipados para Leaderboard |
 | **Directivo** | `directivo@unne.edu.ar` | Supervisión institucional, métricas globales y aprobación de cuentas |
 | **Administrador** | `admin@unne.edu.ar` | Gestión de usuarios, cambio de estados de cuenta y administración de la plataforma |
 
@@ -232,14 +232,14 @@ En entorno local (`Development`), la contraseña predeterminada de todas las cue
 
 ## 🧪 Pruebas Automatizadas y Calidad de Código
 
-El repositorio cuenta con una cobertura de pruebas automatizadas ejecutadas en cada pull request y push mediante GitHub Actions:
+El repositorio cuenta con una cobertura de pruebas automatizadas ejecutadas mediante GitHub Actions (en `push` sobre `develop`, `main` y `feature/**`, y en `pull_request` hacia `develop` y `main`):
 
 ```bash
-# 1. Pruebas Unitarias y de Seguridad del Backend (93 tests xUnit)
+# 1. Pruebas Unitarias, de Integración HTTP y Seguridad del Backend (131 tests xUnit)
 dotnet test backend/GamificacionBackend.sln --verbosity normal
 
-# 2. Pruebas Unitarias del Microservicio de IA (16 tests unittest)
-python -m unittest -v ai-service/test_contenido.py
+# 2. Pruebas Unitarias del Microservicio de IA (17 tests unittest)
+python -m unittest discover -s ai-service -p "test_*.py" -v
 
 # 3. Validación de Sintaxis del Proxy y Compilación de Frontend
 node --check frontend/functions/api/[[path]].js
@@ -249,7 +249,7 @@ npm --prefix frontend run build
 docker build -t gamificacion-pfc:test .
 ```
 
-*Total de pruebas automatizadas:* **109 tests aprobados** (93 en .NET + 16 en Python) con escaneo anti-filtración de secretos en el bundle JS y análisis estático continuo (CodeQL y Gitleaks).
+*Total de pruebas automatizadas:* **148 tests aprobados** (131 en .NET + 17 en Python) con escaneo anti-filtración de secretos en el bundle JS y análisis estático continuo (CodeQL y Gitleaks).
 
 ---
 
@@ -268,11 +268,11 @@ GamificationProject/
 │   ├── main.py              # Endpoints FastAPI y delimitación anti-inyección
 │   └── test_contenido.py    # Suite de pruebas unitarias de contenido
 ├── backend/                 # Solución .NET 9 (Clean Architecture + CQRS + Event Sourcing)
-│   ├── Core.Domain/         # Agregados (Misión, Personaje, Aula, Usuario), Eventos y Value Objects
+│   ├── Core.Domain/         # Agregados ES (Mision, Personaje), Entidades (Aula, Usuario) y Eventos
 │   ├── Core.Application/    # Comandos, Consultas, Handlers (MediatR) y Proyecciones
 │   ├── Infrastructure/      # EF Core 9, Npgsql, Repositorios, Migraciones y Cliente HTTP IA
 │   ├── WebApi/              # Minimal APIs, Endpoints de dominio, Rate Limiting y CORS
-│   └── Core.Domain.Tests/   # 93 pruebas unitarias de lógica de negocio y seguridad
+│   └── Core.Domain.Tests/   # 131 pruebas unitarias y de integración HTTP de negocio y seguridad
 ├── frontend/                # Aplicación Web React 19 + Vite 8 (Painterly RPG UI)
 │   ├── functions/api/       # Cloudflare Pages Function (Reverse Proxy Same-Origin)
 │   ├── public/              # Assets estáticos, robots.txt, _headers y _redirects
@@ -295,4 +295,4 @@ GamificationProject/
 
 Proyecto Final de Carrera (PFC) — Licenciatura en Sistemas de Información.  
 Facultad de Ciencias Exactas y Naturales y Agrimensura (**FaCENA**), **Universidad Nacional del Nordeste (UNNE)**.  
-La titularidad de los derechos patrimoniales sobre el desarrollo se rige bajo las normativas institucionales de la UNNE (Res. N° 2024-615-CS).
+La titularidad de los derechos patrimoniales sobre el desarrollo se rige bajo las normativas institucionales de la UNNE (Res. N.° 2024-615-CS).
