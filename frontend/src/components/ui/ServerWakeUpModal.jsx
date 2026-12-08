@@ -44,37 +44,40 @@ const FASES_DESPERTAR = [
 
 export default function ServerWakeUpModal() {
   const { isOpen, mensaje, onRetry, onCancel, cerrarModal } = useServerWakeUpStore();
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <ServerWakeUpModalContent
+          mensaje={mensaje}
+          onRetry={onRetry}
+          onCancel={onCancel}
+          cerrarModal={cerrarModal}
+        />
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ServerWakeUpModalContent({ mensaje, onRetry, onCancel, cerrarModal }) {
   const [segundos, setSegundos] = useState(0);
-  const [faseIdx, setFaseIdx] = useState(0);
+
+  // Fase derivada del contador (evita setState síncrono en useEffect)
+  const faseIdx = segundos < 10 ? 0 : segundos < 20 ? 1 : segundos < 30 ? 2 : 3;
 
   // Estimación de arranque en frío de Render: ~35 segundos
   const MAX_SEGUNDOS_ESTIMADOS = 35;
   const porcentaje = Math.min(Math.round((segundos / MAX_SEGUNDOS_ESTIMADOS) * 100), 98);
 
   useEffect(() => {
-    if (!isOpen) {
-      setSegundos(0);
-      setFaseIdx(0);
-      return;
-    }
-
     playChime(659.25); // Sonido alegre al abrir
 
     const timer = setInterval(() => {
-      setSegundos((s) => {
-        const next = s + 1;
-        if (next < 10) setFaseIdx(0);
-        else if (next < 20) setFaseIdx(1);
-        else if (next < 30) setFaseIdx(2);
-        else setFaseIdx(3);
-        return next;
-      });
+      setSegundos((s) => s + 1);
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isOpen]);
-
-  if (!isOpen) return null;
+  }, []);
 
   const fase = FASES_DESPERTAR[faseIdx];
   const IconoFase = fase.icono;
@@ -94,8 +97,7 @@ export default function ServerWakeUpModal() {
   };
 
   return (
-    <AnimatePresence>
-      <div
+    <div
         className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 overflow-y-auto bg-black/60 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
@@ -218,9 +220,16 @@ export default function ServerWakeUpModal() {
           </div>
 
           {/* Nota ecológica / tierna sobre el modo reposo */}
-          <div className="p-2.5 rounded-xl bg-[var(--bg-accent)]/60 border border-[var(--border-muted)] text-[11px] text-[var(--text-muted)] leading-tight mb-5">
+          <div className="p-2.5 rounded-xl bg-[var(--bg-accent)]/60 border border-[var(--border-muted)] text-[11px] text-[var(--text-muted)] leading-tight mb-4">
             🌱 <strong className="text-[var(--text-primary)]">Modo Ecológico Activo:</strong> Tu campus virtual duerme cuando no hay alumnos conectados para cuidar el planeta y los recursos. ¡Solo tarda unos segundos en despertar!
           </div>
+
+          {/* Advertencia para navegadores con bloqueadores (Brave Shields / AdBlock / Pop-ups) */}
+          {segundos >= 12 && (
+            <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-800 dark:text-amber-300 leading-snug mb-4 text-left">
+              🛡️ <strong>¿Usás Brave o algún bloqueador?</strong> Si la conexión no avanza después de 30s, probá desactivar <em>Brave Shields</em>, bloqueadores de anuncios o pop-ups para este sitio.
+            </div>
+          )}
 
           {/* Botones de acción accesibles y responsivos */}
           <div className="flex flex-col-reverse sm:flex-row items-center gap-2 justify-center w-full">
@@ -245,6 +254,5 @@ export default function ServerWakeUpModal() {
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
   );
 }

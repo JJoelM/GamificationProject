@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Swords, Send, CheckCircle2, ChevronRight, ChevronLeft, Shield, Lightbulb, XCircle } from 'lucide-react';
+import { Swords, Send, CheckCircle2, ChevronRight, ChevronLeft, Shield, Lightbulb, XCircle, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useResolverMision } from '../../../hooks/useMisionMutations';
 import { usePersonaje } from '../../../hooks/usePersonaje';
@@ -12,6 +12,7 @@ import Modal from '../../../components/ui/Modal';
 import Button from '../../../components/ui/Button';
 import Badge from '../../../components/ui/Badge';
 import ErrorBanner from '../../../components/ui/ErrorBanner';
+import XpParticleBurst from '../../../components/ui/XpParticleBurst';
 import { playParchment, playChime } from '../../../utils/audio';
 
 /**
@@ -38,6 +39,7 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
   const [preguntaIdx, setPreguntaIdx] = useState(0);
   const [fase, setFase] = useState('narrativa'); // 'narrativa' | 'quiz' | 'revision'
   const [direccion, setDireccion] = useState(1); // 1=next, -1=prev for animation
+  const [burstKey, setBurstKey] = useState(0);
 
   const total = preguntas.length;
   const pregunta = preguntas[preguntaIdx];
@@ -47,6 +49,7 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
   const handleSelectOpcion = useCallback((opcion) => {
     playParchment();
     setRespuestas((prev) => ({ ...prev, [preguntaIdx]: opcion }));
+    setBurstKey((k) => k + 1);
   }, [preguntaIdx]);
 
   const handleUsarPista = () => {
@@ -298,8 +301,9 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
                   <div
                     role="radiogroup"
                     aria-labelledby={`q-title-${preguntaIdx}`}
-                    className="p-5 rounded-[12px_16px_14px_14px] border-2 border-[var(--border)] bg-[var(--bg-panel)] shadow-[3px_3px_0px_var(--border)] flex flex-col gap-4"
+                    className="relative overflow-hidden p-4 sm:p-5 rounded-[12px_16px_14px_14px] border-2 border-[var(--border)] bg-[var(--bg-panel)] shadow-[3px_3px_0px_var(--border)] flex flex-col gap-3.5 sm:gap-4"
                   >
+                    {burstKey > 0 && <XpParticleBurst key={burstKey} />}
                     <div className="flex items-start gap-2.5">
                       <span
                         className="w-7 h-7 rounded-full bg-[var(--brand-primary)] text-white dark:text-slate-950 text-xs font-display font-black flex items-center justify-center shrink-0 shadow-xs"
@@ -323,7 +327,7 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
                         const esDescartada = descartadas.includes(opcion);
 
                         return (
-                          <button
+                          <motion.button
                             key={oIndex}
                             id={`opt-${preguntaIdx}-${oIndex}`}
                             type="button"
@@ -331,15 +335,16 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
                             aria-checked={isSelected}
                             disabled={esDescartada}
                             tabIndex={esDescartada ? -1 : isSelected || (!respuestas[preguntaIdx] && oIndex === 0) ? 0 : -1}
+                            whileTap={esDescartada ? undefined : { scale: 0.98 }}
                             onClick={() => !esDescartada && handleSelectOpcion(opcion)}
                             onKeyDown={(e) => !esDescartada && handleOptionKeyDown(e, opcion, oIndex)}
                             className={[
-                              'flex items-center gap-3 p-3.5 rounded-[10px_14px_10px_12px] border-2 text-left text-sm transition-all duration-150 outline-none',
+                              'relative flex items-center gap-3 p-3.5 rounded-[10px_14px_10px_12px] border-2 text-left text-sm transition-all duration-150 outline-none',
                               esDescartada
                                 ? 'border-dashed border-red-400/40 bg-[var(--bg-muted)] opacity-40 line-through cursor-not-allowed select-none'
                                 : 'cursor-pointer focus-visible:ring-2 focus-visible:ring-[var(--brand-primary)] focus-visible:ring-offset-2',
                               !esDescartada && isSelected
-                                ? 'border-[var(--brand-primary)] bg-[color-mix(in_oklch,var(--brand-primary)_12%,var(--bg-panel))] shadow-[3px_3px_0px_var(--brand-primary)] text-[var(--brand-primary)] font-semibold -translate-y-0.5'
+                                ? 'border-[var(--brand-primary)] bg-[color-mix(in_oklch,var(--brand-primary)_14%,var(--bg-panel))] shadow-[3px_3px_0px_var(--brand-primary)] text-[var(--brand-primary)] font-semibold -translate-y-0.5 ring-2 ring-[var(--brand-primary)]/30'
                                 : !esDescartada
                                   ? 'border-[var(--border-muted)] bg-[var(--bg-base)] text-[var(--text-primary)] hover:border-[var(--brand-primary)] hover:bg-[var(--bg-accent)] hover:-translate-y-0.5'
                                   : '',
@@ -367,12 +372,14 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
                               <span className="text-[10px] font-display font-bold text-red-600 dark:text-red-400 shrink-0">
                                 Descartada por pista
                               </span>
+                            ) : isSelected ? (
+                              <Sparkles size={14} className="text-[var(--brand-primary)] shrink-0 animate-pulse" />
                             ) : (
                               <span className="text-[10px] font-display font-bold text-[var(--text-muted)] opacity-60 shrink-0">
                                 {String.fromCharCode(65 + oIndex)}
                               </span>
                             )}
-                          </button>
+                          </motion.button>
                         );
                       })}
                     </div>
@@ -427,7 +434,7 @@ function ResolverQuiz({ mision, isOpen, onClose }) {
               className="flex flex-col gap-4"
             >
               <p className="text-sm text-[var(--text-secondary)]">
-                Revisá tus respuestas antes de entregar. Podés hacer click en cualquier pregunta para volver a editarla.
+                Tocá cualquier pregunta si querés cambiar tu respuesta antes de entregar.
               </p>
 
               <div className="flex flex-col gap-2.5">
