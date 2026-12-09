@@ -54,7 +54,7 @@ function EventoReordenableItem({
     <Reorder.Item
       value={evento}
       layout="position"
-      dragListener={true}
+      dragListener={false}
       dragControls={dragControls}
       transition={
         shouldReduceMotion
@@ -71,48 +71,51 @@ function EventoReordenableItem({
             }
       }
       className={[
-        'group relative flex items-center gap-3 p-3.5 sm:p-4 rounded-[12px_16px_14px_14px] border-2 transition-colors duration-150 cursor-grab active:cursor-grabbing select-none',
+        'group relative flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 p-3.5 sm:p-4 rounded-[12px_16px_14px_14px] border-2 transition-colors duration-150 select-none',
         'bg-[var(--bg-panel)] shadow-[2px_2px_0px_var(--border)]',
         esCulpable
           ? 'border-amber-500 ring-2 ring-amber-400/70 bg-[color-mix(in_oklch,var(--color-amber-500,#f59e0b)_12%,var(--bg-panel))]'
           : 'border-[var(--border)] hover:border-[var(--brand-primary)] hover:bg-[var(--bg-accent)]',
       ].join(' ')}
     >
-      {/* Handle visual de arrastre (táctil y desktop) */}
+      {/* Fila principal: Handle de arrastre + Paso + Descripción */}
+      <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+        {/* Handle visual de arrastre (único disparador táctil para no bloquear el scroll en móviles) */}
+        <div
+          onPointerDown={(e) => {
+            if (!disabled) dragControls.start(e);
+          }}
+          className="flex items-center justify-center text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] touch-none shrink-0 p-1.5 -ml-1 rounded-lg hover:bg-[var(--bg-accent)] cursor-grab active:cursor-grabbing"
+          title="Arrastrar desde aquí para reordenar"
+          aria-label={`Arrastrar paso ${index + 1} para reordenar`}
+        >
+          <GripVertical size={20} />
+        </div>
+
+        {/* Badge de orden cronológico */}
+        <div className="flex flex-col items-center gap-0.5 shrink-0">
+          <span className="w-7 h-7 rounded-full bg-[var(--brand-primary)] text-white dark:text-slate-950 text-xs font-display font-black flex items-center justify-center shadow-xs">
+            {index + 1}
+          </span>
+          <span className="text-[9px] font-mono font-bold text-[var(--text-secondary)]">
+            Paso
+          </span>
+        </div>
+
+        {/* Descripción del evento */}
+        <div className="flex-1 min-w-0 pr-1">
+          <p className="text-sm font-semibold text-[var(--text-primary)] leading-snug break-words">
+            {evento.descripcion}
+          </p>
+        </div>
+      </div>
+
+      {/* Controles de precisión ↑ / ↓ + Botón para acusar (en mobile se ubica debajo sin aplastar el texto) */}
       <div
-        onPointerDown={(e) => {
-          if (!disabled) dragControls.start(e);
-        }}
-        className="flex items-center justify-center text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] touch-none shrink-0 py-1 cursor-grab active:cursor-grabbing"
-        title="Arrastrar para reordenar"
-        aria-hidden="true"
-      >
-        <GripVertical size={18} />
-      </div>
-
-      {/* Badge de orden cronológico */}
-      <div className="flex flex-col items-center gap-0.5 shrink-0">
-        <span className="w-7 h-7 rounded-full bg-[var(--brand-primary)] text-white dark:text-slate-950 text-xs font-display font-black flex items-center justify-center shadow-xs">
-          {index + 1}
-        </span>
-        <span className="text-[9px] font-mono font-bold text-[var(--text-secondary)]">
-          Paso
-        </span>
-      </div>
-
-      {/* Descripción del evento */}
-      <div className="flex-1 min-w-0 pr-1">
-        <p className="text-sm font-semibold text-[var(--text-primary)] leading-snug">
-          {evento.descripcion}
-        </p>
-      </div>
-
-      {/* Controles de precisión ↑ / ↓ + Botón para acusar */}
-      <div
-        className="flex items-center gap-1.5 shrink-0"
+        className="flex items-center justify-end gap-2 sm:gap-1.5 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--border-muted)]/60"
         onPointerDown={(e) => e.stopPropagation()}
       >
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-row sm:flex-col gap-1 sm:gap-0.5">
           <button
             type="button"
             disabled={disabled || index === 0}
@@ -120,11 +123,11 @@ function EventoReordenableItem({
               e.stopPropagation();
               onMove(index, -1);
             }}
-            className="p-0.5 rounded border border-[var(--border-muted)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="p-1.5 sm:p-0.5 rounded-md sm:rounded border border-[var(--border-muted)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
             title="Subir un paso"
             aria-label={`Subir paso ${index + 1}`}
           >
-            <ChevronUp size={13} />
+            <ChevronUp size={15} className="sm:w-[13px] sm:h-[13px]" />
           </button>
           <button
             type="button"
@@ -133,11 +136,11 @@ function EventoReordenableItem({
               e.stopPropagation();
               onMove(index, 1);
             }}
-            className="p-0.5 rounded border border-[var(--border-muted)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            className="p-1.5 sm:p-0.5 rounded-md sm:rounded border border-[var(--border-muted)] bg-[var(--bg-base)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer transition-colors"
             title="Bajar un paso"
             aria-label={`Bajar paso ${index + 1}`}
           >
-            <ChevronDown size={13} />
+            <ChevronDown size={15} className="sm:w-[13px] sm:h-[13px]" />
           </button>
         </div>
 

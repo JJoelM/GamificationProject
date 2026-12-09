@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  Swords, LogIn, GraduationCap, BookOpen, ShieldCheck,
+  LogIn, GraduationCap, BookOpen, ShieldCheck,
   CheckCircle2, ArrowLeft
 } from 'lucide-react';
 import useSessionStore from '../../store/useSessionStore';
@@ -14,7 +14,7 @@ import ServerWakeUpModal from '../../components/ui/ServerWakeUpModal';
 import ThemeToggle from '../../components/layout/ThemeToggle';
 import SoundToggle from '../../components/layout/SoundToggle';
 import ErrorBanner from '../../components/ui/ErrorBanner';
-import PasswordStrengthIndicator, { isPasswordSecure, checkPasswordRules } from '../../components/ui/PasswordStrengthIndicator';
+import PasswordStrengthIndicator, { checkPasswordRules } from '../../components/ui/PasswordStrengthIndicator';
 import { playSuccess, playParchment } from '../../utils/audio';
 
 /**
@@ -131,7 +131,7 @@ function AuthPage() {
             : {
                 title: 'Conexión bloqueada por el navegador',
                 detail:
-                  'Tu navegador o un bloqueador de anuncios/rastreadores (AdBlock) impidió verificar el estado del servidor. Desactivalo para este sitio e intentá nuevamente.',
+                  'Tu navegador (por ejemplo, Brave Shields) o un bloqueador de anuncios/pop-ups impidió verificar el estado del servidor. Desactivalo para este sitio e intentá nuevamente.',
               }
         );
         return;

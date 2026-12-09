@@ -153,6 +153,19 @@ function BatallaDeJefe({ mision, isOpen, onClose }) {
   const [mensajeTurno, setMensajeTurno] = useState(null);
   const [tonoRojizoActivo, setTonoRojizoActivo] = useState(false);
 
+  // Sincronizar estado si cambia la misión o su HP máximo
+  useEffect(() => {
+    setFaseActualIdx(0);
+    setRespuestas({});
+    setDescartesPorFase({});
+    setModalSinPistasOpen(false);
+    setPantalla('intro');
+    setHpBoss(hpMaximo);
+    setEnfriamientoActivo(false);
+    setTurnoEjecutado(false);
+    setMensajeTurno(null);
+  }, [mision?.misionId, hpMaximo]);
+
   const { data: personaje } = usePersonaje();
   const { mutate: pedirPista, isPending: isUsandoPista } = useUsarPista();
   const pistasDisponibles = personaje?.pistasDisponibles ?? 0;
@@ -452,10 +465,20 @@ function BatallaDeJefe({ mision, isOpen, onClose }) {
 
         {error && <ErrorBanner error={error} onDismiss={reset} />}
 
-        {/* ── 1. Escenario de la Batalla (Arena Ilustrada con Capas - 50% Superior Visible) ── */}
-        <div className="relative w-full rounded-[16px_22px_18px_20px] overflow-hidden border-2 border-amber-500/70 shadow-[0_8px_30px_rgba(0,0,0,0.6)] bg-black">
-          {/* Contenedor principal con altura responsiva */}
-          <div className="relative w-full h-[280px] sm:h-[350px] overflow-hidden flex items-center justify-center bg-black">
+        {/* ── 1. Escenario de la Batalla (Sticky en móviles durante el combate para ver siempre el daño y el HP) ── */}
+        <div
+          className={[
+            'relative w-full rounded-[16px_22px_18px_20px] overflow-hidden border-2 border-amber-500/70 shadow-[0_8px_30px_rgba(0,0,0,0.6)] bg-black',
+            pantalla === 'combate' ? 'sticky -top-4 sm:static z-30' : '',
+          ].join(' ')}
+        >
+          {/* Contenedor principal con altura responsiva compacta en combate móvil */}
+          <div
+            className={[
+              'relative w-full overflow-hidden flex items-center justify-center bg-black transition-[height] duration-300',
+              pantalla === 'combate' ? 'h-[165px] sm:h-[320px]' : 'h-[230px] sm:h-[350px]',
+            ].join(' ')}
+          >
             {/* Fondo ambiental difuminado para rellenar los bordes laterales sin deformar la imagen original */}
             <img
               src={varianteSeleccionada.fondo}
@@ -515,7 +538,8 @@ function BatallaDeJefe({ mision, isOpen, onClose }) {
                   title="Alternar entre modo sombras en capas vs criatura con sombra"
                 >
                   <Image size={11} />
-                  <span>Arte: {varianteArteId === 'capas' ? 'Capas (Fondo Sombra)' : 'Directo'}</span>
+                  <span className="hidden sm:inline">Arte: {varianteArteId === 'capas' ? 'Capas (Fondo Sombra)' : 'Directo'}</span>
+                  <span className="sm:hidden">{varianteArteId === 'capas' ? 'Capas' : 'Directo'}</span>
                 </button>
               </div>
 
@@ -631,7 +655,12 @@ function BatallaDeJefe({ mision, isOpen, onClose }) {
               )}
 
               <p className="font-display font-bold text-sm sm:text-base text-[var(--text-primary)] leading-snug">
-                {faseActual.enunciado || faseActual.pregunta}
+                {faseActual.enunciado ||
+                  faseActual.pregunta ||
+                  faseActual.consigna ||
+                  faseActual.texto ||
+                  faseActual.titulo ||
+                  'Elegí la táctica correcta para contrarrestar el ataque del jefe.'}
               </p>
             </div>
 
@@ -673,7 +702,9 @@ function BatallaDeJefe({ mision, isOpen, onClose }) {
                         ? 'border-dashed border-red-400/40 bg-[var(--bg-muted)] opacity-40 line-through cursor-not-allowed select-none'
                         : turnoEjecutado
                           ? fueElegida
-                            ? 'border-[var(--brand-crimson)] bg-[color-mix(in_oklch,var(--brand-crimson)_14%,var(--bg-panel))] font-bold shadow-md'
+                            ? mensajeTurno?.tipo === 'exito'
+                              ? 'border-emerald-500 bg-emerald-500/15 font-bold shadow-[0_0_16px_rgba(16,185,129,0.35)] ring-2 ring-emerald-400/60'
+                              : 'border-[var(--brand-crimson)] bg-[color-mix(in_oklch,var(--brand-crimson)_14%,var(--bg-panel))] font-bold shadow-md'
                             : 'border-[var(--border-muted)] bg-[var(--bg-base)] opacity-50 cursor-not-allowed'
                           : 'border-[var(--border)] bg-[var(--bg-base)] hover:border-[var(--brand-crimson)] hover:bg-[var(--bg-accent)] hover:-translate-y-0.5 cursor-pointer shadow-[2px_2px_0px_var(--border)] active:scale-[0.98]',
                     ].join(' ')}
